@@ -29,8 +29,8 @@
   #party{position:fixed;inset:0;z-index:2;display:none;place-items:center;text-align:center;padding:4vw;
          background:radial-gradient(circle at 50% 45%, var(--ink-2) 0%, var(--ink) 70%)}
   #party.on{display:grid}
-  #bg{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:0;display:none}
-  #party.has-video #bg{display:block}
+  .bg{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:0;display:none}
+  .bg.active{display:block}
   #shade{position:absolute;inset:0;z-index:1;background:radial-gradient(ellipse at center, rgba(5,8,20,.35) 0%, rgba(5,8,20,.15) 60%, rgba(5,8,20,.45) 100%)}
 
   .card{position:relative;z-index:4;width:min(72vw,1250px);padding:4.5vh 4vw 4vh;border-radius:clamp(16px,2vw,36px);
@@ -70,7 +70,7 @@
 </section>
 
 <section id="party" aria-live="assertive">
-  <video id="bg" playsinline preload="auto"></video>
+  <!-- The background videos (one per team) are added here by the script -->
   <div id="shade"></div>
   <div class="card">
     <p class="label">Congratulations</p>
@@ -125,34 +125,134 @@ function next(){
   const p = $("party"); p.classList.remove("on"); void p.offsetWidth; p.classList.add("on");
   fitName();
   let ms = SHOW_SECONDS*1000;
-  if (videoReady) {
-    const v = $("bg"); p.classList.add("has-video");
+  current = pickVideo(w);
+  if (current) {
+    const v = current; v.classList.add("active");
     v.currentTime = 0; v.muted = false;
     v.play().catch(() => { v.muted = true; soundBlocked(); v.play().catch(()=>{}); });
     if (isFinite(v.duration) && v.duration > 3) ms = Math.min(v.duration, 60) * 1000;
-  } else { p.classList.remove("has-video"); chime(); }
+  } else { chime(); }
   startMoney(ms);
   setTimeout(()=>{ stopVideo(); p.classList.remove("on"); document.body.classList.remove("celebrating"); showing=false; history.unshift(w); renderBoard(history); next(); }, ms);
 }
 
-/* Background video */
-let videoReady = false;
-function useVideo(src){
-  const v = $("bg");
-  v.onloadedmetadata = () => { videoReady = true; };
-  v.onerror = () => { videoReady = false; };
-  v.src = src; v.load();
+/* Background videos: one per team, plus a default for everyone else */
+const VIDEOS = {
+  default:  "video/congratulations.mp4",
+  colombia: "video/columbia.mp4",
+  turkey:   "video/turkey.mp4",
+  seniors:  "video/seniors.mp4",
+  punjabi:  "video/punjabi.mp4",
+};
+// Other spellings the server may send for the same team (always lowercase here)
+const TEAM_ALIASES = {
+  columbia:"colombia", colombian:"colombia",
+  turkish:"turkey", "türkiye":"turkey", turkiye:"turkey",
+  senior:"seniors", pubjabi:"punjabi", panjabi:"punjabi",
+};
+const videos = {}; let current = null;
+
+// Who is in which team: Zoho CRM user ID → name.
+// A deal is matched by the owner's user ID if the server sends one, otherwise by the rep's name.
+const TEAM_MEMBERS = {
+  turkey: {
+    "6532936000270186001": "ABBASLI SAHIN",
+    "6532936000267335167": "TOLIBJON JABBOROV",
+    "6532936000267407694": "LAZIZBEK ZAKIROV",
+    "6532936000214338029": "SERDARKHAN",
+    "6532936000259450310": "OMER TUGRUL",
+    "6532936000238439740": "Nur Xushnura",
+    "6532936000240233447": "SUYUNOV ASLIDDIN",
+    "6532936000159979025": "NURALP OZYURTSEVEN",
+  },
+  colombia: {
+    "6532936000270613007": "Sergio Gutiérrez",
+    "6532936000265323001": "Juan Carlos Valverde",
+    "6532936000270555590": "Jennifer Pinzón",
+    "6532936000270761004": "Juan Jacobo Floyd",
+    "6532936000270771001": "Daniela Hincapié",
+    "6532936000270720393": "Daihanna Galindo",
+    "6532936000270688134": "Juan Diego Ocampo Cubillos",
+    "6532936000270692114": "Gabriel Chaguala",
+    "6532936000180205020": "Ginna Villamil",
+    "6532936000265199118": "Rosa Collazos",
+    "6532936000265211279": "Jhon Barrera",
+    "6532936000265237301": "Luis Cubillos",
+    "6532936000265231012": "Linda Diaz",
+    "6532936000265242004": "Juan David Tejada",
+    "6532936000220613528": "Ricardo Andres Llanos Cujia",
+    "6532936000139523039": "Kevin Ruíz",
+    "6532936000095123112": "Guidiana Puentes",
+    "6532936000056236001": "Héctor Lomelí",
+    "6532936000221982007": "Beatriz Correa",
+    "6532936000208464242": "Juan Manuel Enciso",
+    "6532936000208527121": "Yesika Hinojosa",
+    "6532936000095082394": "Angee Rincon",
+  },
+  seniors: {
+    "6532936000001864053": "UMIDJON GALIMJANOV",
+    "6532936000001818035": "ILXOM NURULLAYEV",
+    "6532936000001865001": "XUMOYUN OBIDOV",
+    "6532936000261288374": "Juan Guzman",
+    "6532936000001837001": "QUVONCHBEK NOSIROV",
+    "6532936000002702084": "Shokhrukhbek (Stephen) Fazliddinov",
+    "6532936000001746052": "YORQINJON SULAYMONOV",
+    "6532936000211978001": "ABDURAXIM RAXIMOV",
+  },
+  punjabi: {
+    "6532936000243477352": "Muhammad Tayyub",
+    "6532936000243358670": "Shahina Parveen",
+    "6532936000086381481": "Lucky Sandhu",
+    "6532936000171910001": "Shahid Farooq",
+    "6532936000001860001": "Muhammad (Muhammad) Zeeshan",
+    "6532936000001845015": "MUHAMMAD HAMID",
+  },
+};
+// Names are compared without accents, capitals or extra spaces ("Hector Lomeli" = "Héctor Lomelí")
+const norm = (s) => String(s || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/\s+/g, " ").trim();
+const teamById = {}, teamByName = {};
+for (const [team, members] of Object.entries(TEAM_MEMBERS))
+  for (const [id, name] of Object.entries(members)) {
+    teamById[id] = team;
+    // A nickname in brackets also matches: "Shokhrukhbek (Stephen) Fazliddinov" is found as
+    // "Shokhrukhbek (Stephen) Fazliddinov", "Shokhrukhbek Fazliddinov" and "Stephen Fazliddinov".
+    const variants = [name, name.replace(/\([^)]*\)/g, " "), name.replace(/\S+\s*\(([^)]*)\)/, "$1")];
+    for (const v of variants) teamByName[norm(v)] = team;
+  }
+
+function teamKey(w){
+  const t = norm(w.team);                       // 1. a team sent by the server wins
+  if (t) return TEAM_ALIASES[t] || t;
+  const id = String(w.ownerId || w.owner_id || w.userId || (w.owner && w.owner.id) || "");
+  if (teamById[id]) return teamById[id];        // 2. the deal owner's CRM user ID
+  return teamByName[norm(w.name)] || "";        // 3. the rep's name
 }
-// The video only plays while a celebration is on screen; otherwise it is stopped, rewound and hidden.
-function stopVideo(){
-  const v = $("bg");
+const isReady = (v) => !!v && v.readyState >= 1 && !v.error;
+// The team's own video if it loaded, else the default video, else none (the chime plays instead)
+function pickVideo(w){
+  const own = videos[teamKey(w)];
+  if (isReady(own)) return own;
+  return isReady(videos.default) ? videos.default : null;
+}
+function loadVideos(){
+  for (const [key, src] of Object.entries(VIDEOS)) {
+    const v = document.createElement("video");
+    v.className = "bg"; v.playsInline = true; v.preload = "auto"; v.muted = true;
+    v.addEventListener("play", () => { if (!showing || v !== current) stopOne(v); });
+    v.src = src;
+    $("party").insertBefore(v, $("shade"));
+    videos[key] = v;
+  }
+}
+function stopOne(v){
   v.pause(); v.muted = true;
   try { v.currentTime = 0; } catch {}
-  $("party").classList.remove("has-video");
+  v.classList.remove("active");
 }
-$("bg").addEventListener("play", () => { if (!showing) stopVideo(); });
-// On the self-hosted server, video/congratulations.mp4 is used automatically.
-if (location.protocol.startsWith("http")) useVideo("video/congratulations.mp4");
+// A video only plays while its celebration is on screen; otherwise it is stopped, rewound and hidden.
+function stopVideo(){ Object.values(videos).forEach(stopOne); current = null; }
+// On the self-hosted server, the videos in the video/ folder are used automatically.
+if (location.protocol.startsWith("http")) loadVideos();
 
 /* Live connection to the server */
 let wasConnected = false;
@@ -177,8 +277,8 @@ document.addEventListener("click", () => {
   document.body.classList.remove("sound-blocked");
   $("hint").textContent = "Sound on · press F for full screen";
   // A celebration that started muted gets its sound back straight away.
-  const v = $("bg");
-  if (showing && videoReady && v.muted) { v.muted = false; v.play().catch(() => { v.muted = true; soundBlocked(); v.play().catch(()=>{}); }); }
+  const v = current;
+  if (showing && v && v.muted) { v.muted = false; v.play().catch(() => { v.muted = true; soundBlocked(); v.play().catch(()=>{}); }); }
 });
 function chime(){
   if(!audio) return;
