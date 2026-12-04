@@ -160,6 +160,13 @@ const server = http.createServer(async (req, res) => {
     return res.end('{"ok":true}');
   }
 
+  // Test page: /test (no secret) opens public/test.html, with buttons to try each team's celebration.
+  // It only plays on that one screen; nothing is sent to the real display screens.
+  if ((url.pathname === "/test" || url.pathname === "/test/") && !url.searchParams.has("secret")) {
+    res.writeHead(200, { "Content-Type": "text/html; charset=utf-8" });
+    return fs.createReadStream(path.join(__dirname, "public", "test.html")).pipe(res);
+  }
+
   // Quick manual test: /test?secret=...&name=Maria%20Lopez&amount=2406&deal=Acme%20Corp
   if (url.pathname === "/test") {
     if ((url.searchParams.get("secret") || "").trim() !== SECRET) { res.writeHead(401); return res.end("Wrong secret"); }
@@ -168,7 +175,7 @@ const server = http.createServer(async (req, res) => {
   }
 
   // Other files in /public, e.g. celebration.mp4 (the background video)
-  const types = { ".mp4": "video/mp4", ".webm": "video/webm", ".mov": "video/quicktime", ".png": "image/png", ".jpg": "image/jpeg" };
+  const types = { ".mp4": "video/mp4", ".webm": "video/webm", ".mov": "video/quicktime", ".png": "image/png", ".jpg": "image/jpeg", ".html": "text/html; charset=utf-8" };
   const file = path.join(__dirname, "public", path.normalize(decodeURIComponent(url.pathname)).replace(/^([/\\])+/, ""));
   if (file.startsWith(path.join(__dirname, "public")) && fs.existsSync(file) && fs.statSync(file).isFile()) {
     const size = fs.statSync(file).size, type = types[path.extname(file).toLowerCase()] || "application/octet-stream";
