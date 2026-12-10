@@ -116,6 +116,7 @@
       <button class="tb" data-team="seniors">Seniors<small>video/seniors.mp4</small></button>
       <button class="tb" data-team="colombia">Colombia<small>video/columbia.mp4</small></button>
       <button class="tb" data-team="turkey">Turkey<small>video/turkey.mp4</small></button>
+      <button class="tb" data-team="shohruz">Shohruz<small>video/shohruz.mp4</small></button>
       <button class="tb" data-team="">Others<small>video/congratulations.mp4</small></button>
       <button class="tb alt" id="tall">All in a row<small>queue every team</small></button>
     </div>
@@ -202,12 +203,14 @@ const VIDEOS = {
   turkey:   "video/turkey.mp4",
   seniors:  "video/seniors.mp4",
   punjabi:  "video/punjabi.mp4",
+  shohruz:  "video/shohruz_team.mp4",
 };
 // Other spellings the server may send for the same team (always lowercase here)
 const TEAM_ALIASES = {
   columbia:"colombia", colombian:"colombia",
   turkish:"turkey", "türkiye":"turkey", turkiye:"turkey",
   senior:"seniors", pubjabi:"punjabi", panjabi:"punjabi",
+  shoxruz:"shohruz", shohruh:"shohruz", shoxrux:"shohruz",
 };
 const videos = {}; let current = null;
 
@@ -266,13 +269,33 @@ const TEAM_MEMBERS = {
     "6532936000001860001": "Muhammad (Muhammad) Zeeshan",
     "6532936000001845015": "MUHAMMAD HAMID",
   },
+  // No CRM user IDs yet, so these reps are matched by name only.
+  // To add IDs later, turn this list into { "<user ID>": "<name>", ... } like the teams above.
+  shohruz: [
+    "MUXAMMADYUSUF ABDURAXIMOV",
+    "ABDURAHMON ERGASHALIYEV",
+    "MIRZAABROR YOQUBOV",
+    "SHOHRO'Z TURDIALIYEV",
+    "NASRULLO SADULLAYEV",
+    "MATNIYOZ O'RAZMETOV",
+    "ABDURAHMON SOBIRJONOV",
+    "SHAXZOD BAXROMOV",
+    "NURBOL SATIBALDIYEV",
+    "MUHAMMADIDRIS MUXAMEDOV",
+    "FATHULLOH ALLAYAROV",
+    "MIRAN MUHAMEDOV",
+    "MUQIMJON MUXTOROV",
+    "ABDULLOH RUSTAMOV",
+    "YAHYO NORBO'TAYEV",
+  ],
 };
-// Names are compared without accents, capitals or extra spaces ("Hector Lomeli" = "Héctor Lomelí")
-const norm = (s) => String(s || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/\s+/g, " ").trim();
+// Names are compared without accents, capitals, apostrophes or extra spaces
+// ("Hector Lomeli" = "Héctor Lomelí", "Shohroz" = "Shohro'z" = "Shohroʻz")
+const norm = (s) => String(s || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/['\u2018\u2019\u02bb\u02bc`\u00b4]/g, "").replace(/\s+/g, " ").trim();
 const teamById = {}, teamByName = {};
 for (const [team, members] of Object.entries(TEAM_MEMBERS))
-  for (const [id, name] of Object.entries(members)) {
-    teamById[id] = team;
+  for (const [id, name] of Array.isArray(members) ? members.map(n => [null, n]) : Object.entries(members)) {
+    if (id) teamById[id] = team;
     // A nickname in brackets also matches: "Shokhrukhbek (Stephen) Fazliddinov" is found as
     // "Shokhrukhbek (Stephen) Fazliddinov", "Shokhrukhbek Fazliddinov" and "Stephen Fazliddinov".
     const variants = [name, name.replace(/\([^)]*\)/g, " "), name.replace(/\S+\s*\(([^)]*)\)/, "$1")];
@@ -395,7 +418,7 @@ function tick(now){
 }
 
 /* ---------- TEST PANEL ---------- */
-const TEAM_LABEL = { punjabi:"Punjabi", seniors:"Seniors", colombia:"Colombia", turkey:"Turkey", "":"Others" };
+const TEAM_LABEL = { punjabi:"Punjabi", seniors:"Seniors", colombia:"Colombia", turkey:"Turkey", shohruz:"Shohruz", "":"Others" };
 const OTHER_NAMES = ["Alex Morgan", "Sam Taylor", "Jordan Lee", "Chris Walker"];   // not in any team
 const pick = (a) => a[Math.floor(Math.random() * a.length)];
 const esc = (s) => String(s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
@@ -405,10 +428,11 @@ function makeTestDeal(team){
   const typed = $("tname").value.trim();
   const w = { amount: $("tamount").value.trim(), deal: $("tdeal").value.trim(), at: Date.now(), _expected: team };
   if (team) {
-    const members = Object.entries(TEAM_MEMBERS[team]);
+    const list = TEAM_MEMBERS[team];
+    const members = Array.isArray(list) ? list.map(n => [null, n]) : Object.entries(list);
     const [id, name] = pick(members);
     w.name = typed || name;
-    if (mode === "id" && !typed) w.ownerId = id;
+    if (mode === "id" && !typed && id) w.ownerId = id;   // teams without IDs are matched by name
     if (mode === "team") w.team = team;
   } else {
     w.name = typed || pick(OTHER_NAMES);
@@ -441,7 +465,7 @@ function testReport(w, v){
 }
 
 document.querySelectorAll("#test [data-team]").forEach(b => b.addEventListener("click", () => fire(b.dataset.team)));
-$("tall").addEventListener("click", () => { ["punjabi","seniors","colombia","turkey",""].forEach(t => queue.push(makeTestDeal(t))); log("Queued all 5 teams."); next(); });
+$("tall").addEventListener("click", () => { ["punjabi","seniors","colombia","turkey","shohruz",""].forEach(t => queue.push(makeTestDeal(t))); log("Queued all 6 teams."); next(); });
 $("tskip").addEventListener("click", () => { if (finishNow) finishNow(); else log("Nothing is showing."); });
 $("tclear").addEventListener("click", () => { queue.length = 0; log("Queue cleared."); });
 $("tmin").addEventListener("click", () => { const m = $("test").classList.toggle("min"); $("tmin").textContent = m ? "+" : "–"; });
